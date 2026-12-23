@@ -3,7 +3,9 @@ import time
 import cv2
 import mediapipe as mp
 import pyautogui
+from hud import draw_hud, draw_music_guide 
 import subprocess
+
 
 # ---------- SETTINGS ----------
 margin = 0.2           
@@ -89,17 +91,8 @@ while True:
         width = frame.shape[1]
 
         for hand in hands.hand_landmarks:
-            # draw a dot on every point
-            for point in hand:
-                x = int(point.x * width)
-                y = int(point.y * height)
-                cv2.circle(frame, (x, y), 6, (0, 255, 0), -1)
-
             # index fingertip: aims the cursor
             tip = hand[8]
-            tip_x = int(tip.x * width)
-            tip_y = int(tip.y * height)
-            cv2.circle(frame, (tip_x, tip_y), 14, (0, 0, 255), -1)
 
             mouse_x = stretch(tip.x) * screen_width
             mouse_y = stretch(tip.y) * screen_height
@@ -124,11 +117,6 @@ while True:
 
             # ----- count fingers -----
             fingers = count_fingers(hand)
-
-             # ----- show the numbers -----
-            cv2.line(frame, (middle_x, middle_y), (thumb_x, thumb_y), (0, 255, 255), 3)
-            cv2.putText(frame, f"{pinch:.2f}", (30, 60), cv2.FONT_HERSHEY_SIMPLEX, 2, (0, 255, 255), 3)
-            cv2.putText(frame, f"fingers: {fingers}", (30, 120), cv2.FONT_HERSHEY_SIMPLEX, 1, (255, 255, 0), 2)
 
             # ----- POWER 1: move the cursor -----
             if pinch > freeze_limit and fingers != 2 and fingers != 3:   
@@ -176,12 +164,33 @@ while True:
                             last_volume_time = now
 
             # ----- POWER 5: pinch = click -----
-            if pinch < click_limit and not pinching and fingers>0:
+            if pinch < click_limit and not pinching and fingers > 0 and fingers != 2:   # 🟢 NEW: no clicks while scrolling
                 pyautogui.click()
                 print("click!")
                 pinching = True
             elif pinch > release_limit: 
                 pinching = False
+
+            # ----- draw the Iron Man look -----   🟢 NEW: this whole block
+            if pinching:
+                mode = "CLICK"
+            elif fingers == 0:
+                mode = "PAUSE"
+            elif fingers == 2:
+                if tip.y < 0.4:
+                    mode = "SCROLL UP"
+                elif tip.y > 0.6:
+                    mode = "SCROLL DOWN"
+                else:
+                    mode = "SCROLL"
+            elif fingers == 3:
+                mode = "MUSIC"
+            else:
+                mode = "AIM"
+            frame = draw_hud(frame, hand, mode)
+
+            if fingers == 3 and pinch > freeze_limit:
+                frame = draw_music_guide(frame, tip)
 
         # ----- draw the active area -----
         left = int(margin * width)
@@ -197,4 +206,4 @@ while True:
 # ---------- CLEANUP ----------       
 webcam.release()
 detector.close()
-cv2.destroyAllWindows()  
+cv2.destroyAllWindows()
