@@ -1,6 +1,7 @@
 import time
 import cv2
 import mediapipe as mp
+import pyautogui
 
 #hand detector setup
 vision = mp.tasks.vision 
@@ -15,6 +16,11 @@ detector = vision.HandLandmarker.create_from_options (options)
 
 #webcam setup
 webcam = cv2.VideoCapture(0)
+
+pyautogui.PAUSE = 0
+screen_width, screen_height = pyautogui.size()
+
+
 
 while True:
     result = webcam.read()
@@ -42,6 +48,11 @@ while True:
                 x = int(point.x * width)
                 y = int(point.y * height)
                 cv2.circle(frame, (x, y), 6, (0, 255, 0), -1)
+
+            tip = hand[8]
+            tip_x = int(tip.x * width)
+            tip_y = int(tip.y * height)
+            cv2.circle(frame, (tip_x, tip_y), 14, (0, 0, 255), -1)
 
         cv2.imshow("me", frame)
 
