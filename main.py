@@ -54,6 +54,11 @@ while True:
             tip_y = int(tip.y * height)
             cv2.circle(frame, (tip_x, tip_y), 14, (0, 0, 255), -1)
 
+
+            mouse_x = tip.x * screen_width
+            mouse_y = tip.y * screen_height
+            pyautogui.moveTo(mouse_x, mouse_y)
+
         cv2.imshow("me", frame)
 
     if cv2.waitKey(1) == ord("q"):
