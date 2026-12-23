@@ -4,21 +4,24 @@ import cv2
 import mediapipe as mp
 import pyautogui
 
-# settings to tune
-margin = 0.2           # bigger = less hand movement needed
-smoothing = 0.4        # smaller = steadier but slower
+# ---------- SETTINGS ----------
+margin = 0.2           
+smoothing = 0.4        
 click_limit = 0.3
 release_limit = 0.45
 freeze_limit = 0.55
+scroll_speed = 1
+
+# ---------- FUNCTIONS ----------
+
+tips = [8, 12, 16, 20]
+joints = [6, 10, 14, 18]
 
 def stretch(value):
     value = (value - margin) / (1 - 2 * margin)
     value = max(value, 0.005)
     value = min(value, 0.995)
     return value
-
-tips = [8, 12, 16, 20]
-joints = [6, 10, 14, 18]
 
 def count_fingers(hand):
     wrist = (hand[0].x, hand[0].y)
@@ -29,7 +32,8 @@ def count_fingers(hand):
         if tip_distance > joint_distance:
             count = count + 1
     return count
-# hand detector setup
+
+# ---------- SETUP ----------
 vision = mp.tasks.vision
 options = vision.HandLandmarkerOptions(
     base_options=mp.tasks.BaseOptions(model_asset_path="hand_landmarker.task"),
@@ -48,6 +52,8 @@ smooth_x, smooth_y = pyautogui.position()
 pinching = False
 fist = False
 
+
+# ---------- LOOP ----------
 while True:
     result = webcam.read()
     okay = result[0]
@@ -102,19 +108,21 @@ while True:
             distance = math.dist((middle_x, middle_y), (thumb_x, thumb_y))
             pinch = distance / hand_size
 
+            # ----- count fingers -----
+            fingers = count_fingers(hand)
+
+             # ----- show the numbers -----
             cv2.line(frame, (middle_x, middle_y), (thumb_x, thumb_y), (0, 255, 255), 3)
             cv2.putText(frame, f"{pinch:.2f}", (30, 60), cv2.FONT_HERSHEY_SIMPLEX, 2, (0, 255, 255), 3)
+            cv2.putText(frame, f"fingers: {fingers}", (30, 120), cv2.FONT_HERSHEY_SIMPLEX, 1, (255, 255, 0), 2)
 
-            # move only while the fingers are open
-            if pinch > freeze_limit:
+            # ----- POWER 1: move the cursor -----
+            if pinch > freeze_limit and fingers != 2:   
                 smooth_x = smooth_x + (mouse_x - smooth_x) * smoothing
                 smooth_y = smooth_y + (mouse_y - smooth_y) * smoothing
                 pyautogui.moveTo(smooth_x, smooth_y)
 
-
-            fingers = count_fingers(hand)
-            cv2.putText(frame, f"fingers: {fingers}", (30, 120), cv2.FONT_HERSHEY_SIMPLEX, 1, (255, 255, 0), 2)
-
+            # ----- POWER 2: fist = play/pause -----
             if fingers == 0 and not fist:
                 pyautogui.press("space")
                 print("pause!")
@@ -122,8 +130,15 @@ while True:
             elif fingers >= 2:
                 fist = False
 
+            # ----- POWER 3: two fingers = scroll -----
+            if fingers == 2:                         
+                if tip.y < 0.4:
+                    pyautogui.scroll(scroll_speed)
+                elif tip.y > 0.6:
+                    pyautogui.scroll(-scroll_speed)
 
-            # one click per pinch
+
+            # ----- POWER 4: pinch = click -----
             if pinch < click_limit and not pinching and fingers>0:
                 pyautogui.click()
                 print("click!")
@@ -131,7 +146,7 @@ while True:
             elif pinch > release_limit:
                 pinching = False
 
-        # draw the active area
+        # ----- draw the active area -----
         left = int(margin * width)
         top = int(margin * height)
         cv2.rectangle(frame, (left, top), (width - left, height - top), (255, 255, 0), 2)
@@ -142,6 +157,7 @@ while True:
         break
 
 
+# ---------- CLEANUP ----------       
 webcam.release()
 detector.close()
-cv2.destroyAllWindows()
+cv2.destroyAllWindows()  
