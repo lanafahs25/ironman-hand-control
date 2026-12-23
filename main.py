@@ -20,6 +20,10 @@ webcam = cv2.VideoCapture(0)
 pyautogui.PAUSE = 0
 screen_width, screen_height = pyautogui.size()
 
+smoothing = 0.4
+
+smooth_x, smooth_y = pyautogui.position()
+ 
 
 
 while True:
@@ -57,7 +61,10 @@ while True:
 
             mouse_x = tip.x * screen_width
             mouse_y = tip.y * screen_height
-            pyautogui.moveTo(mouse_x, mouse_y)
+
+            smooth_x = smooth_x + (mouse_x - smooth_x) * smoothing
+            smooth_y = smooth_y + (mouse_y - smooth_y) *smoothing
+            pyautogui.moveTo(smooth_x, smooth_y)
 
         cv2.imshow("me", frame)
 
