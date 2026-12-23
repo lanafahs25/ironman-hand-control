@@ -3,6 +3,7 @@ import time
 import cv2
 import mediapipe as mp
 import pyautogui
+import subprocess
 
 # ---------- SETTINGS ----------
 margin = 0.2           
@@ -11,7 +12,9 @@ click_limit = 0.3
 release_limit = 0.45
 freeze_limit = 0.55
 scroll_speed = 1
-
+volume_step = 5                                      
+volume_cooldown = 0.2  
+skip_cooldown = 1.5   
 # ---------- FUNCTIONS ----------
 
 tips = [8, 12, 16, 20]
@@ -33,6 +36,16 @@ def count_fingers(hand):
             count = count + 1
     return count
 
+
+def change_volume(amount):                           
+    script = f"set volume output volume ((output volume of (get volume settings)) + ({amount}))"
+    subprocess.Popen(["osascript", "-e", script])
+
+
+def spotify(command):                                
+    script = f'if application "Spotify" is running then tell application "Spotify" to {command}'
+    subprocess.Popen(["osascript", "-e", script])
+
 # ---------- SETUP ----------
 vision = mp.tasks.vision
 options = vision.HandLandmarkerOptions(
@@ -51,7 +64,8 @@ screen_width, screen_height = pyautogui.size()
 smooth_x, smooth_y = pyautogui.position()
 pinching = False
 fist = False
-
+last_volume_time = 0  
+last_skip_time = 0    
 
 # ---------- LOOP ----------
 while True:
@@ -117,7 +131,7 @@ while True:
             cv2.putText(frame, f"fingers: {fingers}", (30, 120), cv2.FONT_HERSHEY_SIMPLEX, 1, (255, 255, 0), 2)
 
             # ----- POWER 1: move the cursor -----
-            if pinch > freeze_limit and fingers != 2:   
+            if pinch > freeze_limit and fingers != 2 and fingers != 3:   
                 smooth_x = smooth_x + (mouse_x - smooth_x) * smoothing
                 smooth_y = smooth_y + (mouse_y - smooth_y) * smoothing
                 pyautogui.moveTo(smooth_x, smooth_y)
@@ -138,12 +152,35 @@ while True:
                     pyautogui.scroll(-scroll_speed)
 
 
-            # ----- POWER 4: pinch = click -----
+             # ----- POWER 4: three fingers = music -----  
+            now = time.monotonic()
+            if fingers == 3 and pinch > freeze_limit:
+                if tip.x > 0.8 or tip.x < 0.2:
+                    # far left or right: change song
+                    if now - last_skip_time > skip_cooldown:
+                        if tip.x > 0.8:
+                            spotify("next track")
+                            print("next!")
+                        else:
+                            spotify("previous track")
+                            print("previous!")
+                        last_skip_time = now
+                else:
+                    # in the middle: change volume
+                    if now - last_volume_time > volume_cooldown:
+                        if tip.y < 0.4:
+                            change_volume(volume_step)
+                            last_volume_time = now
+                        elif tip.y > 0.6:
+                            change_volume(-volume_step)
+                            last_volume_time = now
+
+            # ----- POWER 5: pinch = click -----
             if pinch < click_limit and not pinching and fingers>0:
                 pyautogui.click()
                 print("click!")
                 pinching = True
-            elif pinch > release_limit:
+            elif pinch > release_limit: 
                 pinching = False
 
         # ----- draw the active area -----
