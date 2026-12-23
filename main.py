@@ -17,7 +17,18 @@ def stretch(value):
     value = min(value, 0.995)
     return value
 
+tips = [8, 12, 16, 20]
+joints = [6, 10, 14, 18]
 
+def count_fingers(hand):
+    wrist = (hand[0].x, hand[0].y)
+    count = 0
+    for tip, joint in zip(tips, joints):
+        tip_distance = math.dist(wrist, (hand[tip].x, hand[tip].y))
+        joint_distance = math.dist(wrist, (hand[joint].x, hand[joint].y))
+        if tip_distance > joint_distance:
+            count = count + 1
+    return count
 # hand detector setup
 vision = mp.tasks.vision
 options = vision.HandLandmarkerOptions(
@@ -35,7 +46,7 @@ pyautogui.PAUSE = 0
 screen_width, screen_height = pyautogui.size()
 smooth_x, smooth_y = pyautogui.position()
 pinching = False
-
+fist = False
 
 while True:
     result = webcam.read()
@@ -100,8 +111,20 @@ while True:
                 smooth_y = smooth_y + (mouse_y - smooth_y) * smoothing
                 pyautogui.moveTo(smooth_x, smooth_y)
 
+
+            fingers = count_fingers(hand)
+            cv2.putText(frame, f"fingers: {fingers}", (30, 120), cv2.FONT_HERSHEY_SIMPLEX, 1, (255, 255, 0), 2)
+
+            if fingers == 0 and not fist:
+                pyautogui.press("space")
+                print("pause!")
+                fist = True
+            elif fingers >= 2:
+                fist = False
+
+
             # one click per pinch
-            if pinch < click_limit and not pinching:
+            if pinch < click_limit and not pinching and fingers>0:
                 pyautogui.click()
                 print("click!")
                 pinching = True
