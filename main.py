@@ -3,6 +3,17 @@ import cv2
 import mediapipe as mp
 import pyautogui
 
+
+
+margin = 0.2
+
+def stretch (value):
+    value = (value - margin)/ (1-2*margin)
+    value = max(value, 0.005)
+    value = min(value, 0.995)
+    return value
+
+
 #hand detector setup
 vision = mp.tasks.vision 
 options = vision.HandLandmarkerOptions(
@@ -59,13 +70,16 @@ while True:
             cv2.circle(frame, (tip_x, tip_y), 14, (0, 0, 255), -1)
 
 
-            mouse_x = tip.x * screen_width
-            mouse_y = tip.y * screen_height
+            mouse_x = stretch(tip.x) * screen_width
+            mouse_y = stretch(tip.y) * screen_height
 
             smooth_x = smooth_x + (mouse_x - smooth_x) * smoothing
             smooth_y = smooth_y + (mouse_y - smooth_y) *smoothing
             pyautogui.moveTo(smooth_x, smooth_y)
 
+        left = int(margin * width)
+        top = int(margin * height)
+        cv2.rectangle(frame, (left, top), (width - left, height - top), (255, 255, 0), 2)
         cv2.imshow("me", frame)
 
     if cv2.waitKey(1) == ord("q"):
